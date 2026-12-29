@@ -7,8 +7,12 @@
 .sync-busy .sync-spinner{display:inline-block;animation:sync-spin .75s linear infinite}
 @keyframes sync-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.sync-busy .sync-spinner{animation:none}}
+.library-controls{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+.library-controls label{display:flex;align-items:center;gap:8px;color:#c3d1e4;font-size:13px}
+.library-group h2{font-size:16px;margin:18px 0 8px}
+.modal textarea{display:block;width:100%;margin:8px 0 14px;padding:12px;color:white;background:#111a27;border:1px solid #46566c;border-radius:9px;font:inherit;resize:vertical}
 </style></head><body>
-<div class="app"><aside><div class="brand">♫ <span>My</span> Music</div><div class="navs"><button class="nav active" data-view="library">♫ Library</button><button class="nav" data-view="playlists">☷ Playlists</button><button class="nav" data-view="setup">⚙ Getting started</button></div><div class="note">Your own music, your own playlists.<br><br>Version 3.3 · Offline library and cloud sync. Keep original files backed up.</div></aside><main class="main"><div class="eyebrow">PERSONAL MUSIC COLLECTION</div><div class="head"><h1 id="heading">Your Music Library</h1><div class="actions" id="topActions"><button class="btn" id="spotifyBtn">+ Spotify link</button><button class="btn primary" id="importBtn">+ Import music files</button></div></div><p class="sub" id="subtitle">Your collection, all in one place.</p><div id="storagePanel" style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div id="storageStatus" role="status" style="font-size:13px;color:#c3d1e4">Checking device storage…</div><div class="actions" style="margin-top:9px"><button class="btn" id="protectBtn">Protect saved music</button><button class="btn" id="backupBtn">Export backup</button><button class="btn" id="restoreBtn">Restore backup</button></div><div id="offlineStatus" style="font-size:12px;color:#9eacc2;margin-top:8px"></div></div><section style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><small style="display:block;color:#9eacc2;margin-bottom:4px">Version 3.3</small><div id="cloudStatus" role="status">Checking cloud sync…</div><div class="actions" style="margin-top:9px"><button class="btn hidden" id="cloudConnect">Retry connection</button><button class="btn hidden" id="cloudNow"><span class="sync-spinner" aria-hidden="true"></span><span id="cloudNowLabel">Sync now</span></button></div></section><div id="view"></div></main></div>
+<div class="app"><aside><div class="brand">♫ <span>My</span> Music</div><div class="navs"><button class="nav active" data-view="library">♫ Library</button><button class="nav" data-view="playlists">☷ Playlists</button><button class="nav" data-view="setup">⚙ Getting started</button></div><div class="note">Your own music, your own playlists.<br><br>Version 3.4 · Offline library and cloud sync. Keep original files backed up.</div></aside><main class="main"><div class="eyebrow">PERSONAL MUSIC COLLECTION</div><div class="head"><h1 id="heading">Your Music Library</h1><div class="actions" id="topActions"><button class="btn" id="spotifyBtn">+ Spotify link</button><button class="btn primary" id="importBtn">+ Import music files</button></div></div><p class="sub" id="subtitle">Your collection, all in one place.</p><div id="storagePanel" style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div id="storageStatus" role="status" style="font-size:13px;color:#c3d1e4">Checking device storage…</div><div class="actions" style="margin-top:9px"><button class="btn" id="protectBtn">Protect saved music</button><button class="btn" id="backupBtn">Export backup</button><button class="btn" id="restoreBtn">Restore backup</button></div><div id="offlineStatus" style="font-size:12px;color:#9eacc2;margin-top:8px"></div></div><section style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><small style="display:block;color:#9eacc2;margin-bottom:4px">Version 3.4</small><div id="cloudStatus" role="status">Checking cloud sync…</div><div class="actions" style="margin-top:9px"><button class="btn hidden" id="cloudConnect">Retry connection</button><button class="btn hidden" id="cloudNow"><span class="sync-spinner" aria-hidden="true"></span><span id="cloudNowLabel">Sync now</span></button></div></section><div id="view"></div></main></div>
 <div class="footer"><div class="now"><strong id="nowTitle">Nothing playing</strong><small id="nowArtist">Choose a song from your library</small></div><div class="controls"><button id="prev" title="Previous">⏮</button><button id="play" class="play" title="Play / Pause">▶</button><button id="next" title="Next">⏭</button></div><div class="progress"><small id="elapsed">0:00</small><input id="seek" type="range" min="0" max="100" value="0" aria-label="Track position"><small id="duration">0:00</small></div></div>
 <div id="modalRoot"></div><div id="toast" class="toast hidden"></div><input type="file" id="files" accept="audio/*,.flac,.mp3,.wav,.m4a,.ogg" multiple hidden><input type="file" id="backupFile" accept=".mymusic,application/octet-stream" hidden><audio id="audio" preload="metadata"></audio>
 <script>
@@ -80,17 +84,98 @@ function del(store, id) {
 async function reload(){tracks=await all('tracks');lists=await all('lists');render();updateStorage()}
 function nameFromFile(n){return n.replace(/\.[^.]+$/,'').replace(/^\d{1,2}[. _-]+/,'').replace(/_/g,' ').trim()}
 function choose(viewName){view=viewName;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===view));render()}
-function filtered(){let res=tracks;if(view==='playlists'&&currentList){const li=lists.find(x=>x.id===currentList);res=li?li.items.map(id=>tracks.find(x=>x.id===id)).filter(Boolean):[]}if(query)res=res.filter(t=>(t.title+' '+t.artist+' '+t.album).toLowerCase().includes(query.toLowerCase()));return res}
-function render(){if(view==='library'){ $('heading').textContent='Your Music Library';$('subtitle').textContent='All of your owned music and Spotify bookmarks.';$('topActions').classList.remove('hidden');$('view').innerHTML=`<div class="stats"><div class="stat"><strong>${tracks.filter(t=>t.source==='owned').length}</strong><small>Owned tracks</small></div><div class="stat"><strong>${tracks.filter(t=>t.source==='spotify').length}</strong><small>Spotify links</small></div><div class="stat"><strong>${lists.length}</strong><small>Playlists</small></div></div>${searchMarkup()}${trackMarkup(filtered())}`}
+const libraryOrders = { title: 'Song title', artist: 'Artist', album: 'Album', source: 'Source', newest: 'Recently added' };
+const libraryGroups = { none: 'None', artist: 'Artist', album: 'Album', source: 'Source', format: 'Audio format' };
+const libraryCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+let libraryOrder = 'title';
+let libraryGroup = 'none';
+try {
+  const preferences = JSON.parse(localStorage.getItem('my-music-library-view'));
+  if (Object.hasOwn(libraryOrders, preferences?.order)) libraryOrder = preferences.order;
+  if (Object.hasOwn(libraryGroups, preferences?.group)) libraryGroup = preferences.group;
+} catch {}
+
+function libraryValue(track, field) {
+  if (field === 'source') return track.source === 'spotify' ? 'Spotify links' : 'Owned music';
+  if (field === 'format') {
+    if (track.source === 'spotify') return 'Spotify links';
+    return track.file?.name?.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase()
+      || track.file?.type || 'Unknown format';
+  }
+  return String(track[field] || '').trim() || 'Unknown ' + field;
+}
+
+function filtered() {
+  let result = tracks;
+  if (view === 'playlists' && currentList) {
+    const playlist = lists.find(list => list.id === currentList);
+    const byId = new Map(tracks.map(track => [track.id, track]));
+    result = (playlist?.items || []).map(id => byId.get(id)).filter(Boolean);
+  }
+  const term = query.toLowerCase();
+  if (term) {
+    result = result.filter(track => [track.title, track.artist, track.album, track.notes]
+      .some(value => String(value ?? '').toLowerCase().includes(term)));
+  }
+  if (view !== 'library') return result;
+  return [...result].sort((left, right) => {
+    if (libraryGroup !== 'none') {
+      const leftGroup = libraryValue(left, libraryGroup).toLowerCase();
+      const rightGroup = libraryValue(right, libraryGroup).toLowerCase();
+      const groupOrder = libraryCollator.compare(leftGroup, rightGroup) || leftGroup.localeCompare(rightGroup);
+      if (groupOrder) return groupOrder;
+    }
+    const order = libraryOrder === 'newest'
+      ? (Number(right.added) || 0) - (Number(left.added) || 0)
+      : libraryCollator.compare(libraryValue(left, libraryOrder), libraryValue(right, libraryOrder));
+    return order || libraryCollator.compare(libraryValue(left, 'title'), libraryValue(right, 'title'));
+  });
+}
+
+function libraryControls() {
+  const options = (choices, selected) => Object.entries(choices).map(([value, label]) =>
+    `<option value="${value}" ${value === selected ? 'selected' : ''}>${label}</option>`).join('');
+  return `<div class="library-controls">
+    <label>Sort by <select id="libraryOrder">${options(libraryOrders, libraryOrder)}</select></label>
+    <label>Group by <select id="libraryGroup">${options(libraryGroups, libraryGroup)}</select></label>
+  </div>`;
+}
+
+function libraryMarkup(items) {
+  if (libraryGroup === 'none' || !items.length) return trackMarkup(items);
+  const groups = new Map();
+  for (const item of items) {
+    const label = libraryValue(item, libraryGroup);
+    const key = label.toLowerCase();
+    if (!groups.has(key)) groups.set(key, { label, items: [] });
+    groups.get(key).items.push(item);
+  }
+  return [...groups.values()].map(group =>
+    `<section class="library-group"><h2>${escapeHTML(group.label)}</h2>${trackMarkup(group.items)}</section>`
+  ).join('');
+}
+
+$('view').addEventListener('change', event => {
+  const { id, value } = event.target;
+  if (id === 'libraryOrder' && Object.hasOwn(libraryOrders, value)) libraryOrder = value;
+  else if (id === 'libraryGroup' && Object.hasOwn(libraryGroups, value)) libraryGroup = value;
+  else return;
+  try {
+    localStorage.setItem('my-music-library-view', JSON.stringify({ order: libraryOrder, group: libraryGroup }));
+  } catch {}
+  render();
+  $(id)?.focus();
+});
+function render(){if(view==='library'){ $('heading').textContent='Your Music Library';$('subtitle').textContent='All of your owned music and Spotify bookmarks.';$('topActions').classList.remove('hidden');$('view').innerHTML=`<div class="stats"><div class="stat"><strong>${tracks.filter(t=>t.source==='owned').length}</strong><small>Owned tracks</small></div><div class="stat"><strong>${tracks.filter(t=>t.source==='spotify').length}</strong><small>Spotify links</small></div><div class="stat"><strong>${lists.length}</strong><small>Playlists</small></div></div>${searchMarkup()}${libraryControls()}${libraryMarkup(filtered())}`}
 else if(view==='playlists'){$('heading').textContent='Your Playlists';$('subtitle').textContent='Save any combination of your songs and Spotify links.';$('topActions').classList.add('hidden');if(currentList&&!lists.some(x=>x.id===currentList))currentList=null;let lis=lists.find(x=>x.id===currentList);$('view').innerHTML=`<div class="actions" style="margin:24px 0"><button class="btn primary" data-action="newlist">+ New playlist</button>${lis?`<button class="btn" data-action="rename">Rename</button><button class="btn" data-action="deletelist">Delete playlist</button>`:''}</div><div class="playlists"><button class="playlist ${!currentList?'active':''}" data-action="alllists">All music</button>${lists.map(x=>`<button class="playlist ${x.id===currentList?'active':''}" data-action="selectlist" data-id="${x.id}">${escapeHTML(x.name)} · ${x.items.length}</button>`).join('')}</div>${searchMarkup()}${trackMarkup(filtered())}`}
 else{$('heading').textContent='Getting Started';$('subtitle').textContent='A simple first version you can test today.';$('topActions').classList.add('hidden');$('view').innerHTML=`<div class="help"><h2>1. Import some music</h2><p>Rip a CD into FLAC or MP3 files, then click <b>Import music files</b> under Library. Files are saved on this device and synced to your private cloud library when you sign in. The originals stay where they are.</p><h2>2. Fix song details</h2><p>Use the <b>Edit</b> button beside any imported track to enter the artist and album names. This prototype initially guesses the song title from the filename.</p><h2>3. Create a playlist</h2><p>Go to Playlists, select <b>New playlist</b>, and add tracks with the <b>+</b> button.</p><h2>4. Add Spotify links</h2><p>From Spotify, copy a track link and paste it using the <b>Spotify link</b> button. Spotify items are bookmarks and open in the Spotify app; this app does not stream Spotify audio.</p><h2>Important limitations</h2><p>Install from Safari using Share → Add to Home Screen (enable Open as Web App if offered). Import music inside that installed app. Use Protect saved music to request persistent device storage. Export backups to Files. Sign in with the same My Music account on each device to sync your library. Keep originals: iOS can remove app data, particularly if storage protection is not granted.</p></div>`}}
-function searchMarkup(){return `<input id="search" class="search" placeholder="Search songs, artists, or albums…" value="${escapeHTML(query)}" aria-label="Search library">`}
+function searchMarkup(){return `<input id="search" class="search" placeholder="Search songs, artists, albums, or notes…" value="${escapeHTML(query)}" aria-label="Search library">`}
 function trackMarkup(items){if(!items.length)return `<div class="songlist"><div class="empty"><strong>${tracks.length?'No matching songs':'Your collection starts here'}</strong>${tracks.length?'Try another search, or choose a different playlist.':'Import tracks from a CD or add a Spotify song link to begin.'}</div></div>`;return `<div class="songlist">${items.map(t=>`<div class="track"><div class="art">${t.source==='spotify'?'◉':'♫'}</div><div><div class="title">${escapeHTML(t.title)}</div><div class="meta">${escapeHTML(t.artist||'Unknown artist')}</div></div><div class="album">${escapeHTML(t.album||'Unknown album')}</div><div><span class="pill ${t.source==='spotify'?'spotify':''}">${t.source==='spotify'?'Spotify':'Owned'}</span></div><div style="display:flex;gap:5px;justify-content:flex-end"><button class="smallbtn" title="${t.source==='spotify'?'Open Spotify':'Play'}" data-action="start" data-id="${t.id}">${t.source==='spotify'?'↗':'▶'}</button><button class="smallbtn" title="${currentList&&view==='playlists'?'Remove from playlist':'More options'}" data-action="more" data-id="${t.id}">•••</button></div></div>`).join('')}</div>`}
 function showModal(title,body,onSubmit,button='Save'){const root=$('modalRoot');root.innerHTML=`<div class="modalback"><form class="modal" id="modalForm"><h2>${escapeHTML(title)}</h2>${body}<div class="actions"><button class="btn" type="button" id="cancelModal">Cancel</button><button class="btn primary" type="submit">${escapeHTML(button)}</button></div></form></div>`;$('cancelModal').onclick=closeModal;$('modalForm').onsubmit=async e=>{e.preventDefault();try{await onSubmit(new FormData(e.currentTarget));closeModal()}catch(err){toast(err.message||'Could not save')}}}
 function closeModal(){$('modalRoot').innerHTML=''}
 async function importFiles(fileList){let success=0,failed=false;for(const file of fileList){if(!(/\.(mp3|flac|wav|m4a|ogg|aac)$/i.test(file.name)||file.type.startsWith('audio/')))continue;try{await put('tracks',{id:uid(),source:'owned',title:nameFromFile(file.name),artist:'',album:'',file,added:Date.now()});success++}catch(e){failed=true;break}}await reload();toast(`Saved ${success} music file${success===1?'':'s'} on this device.${failed?' Storage full or unavailable; remaining files not saved.':''}`)}
 function spotifyModal(){showModal('Add a Spotify track',`<p>Paste a link to a Spotify <b>track</b>. This saves a bookmark, not its audio. The track will open in Spotify when selected.</p><label>Spotify track URL<input name="url" required placeholder="https://open.spotify.com/track/…"></label><label>Song title<input name="title" required placeholder="Song title"></label><label>Artist<input name="artist" placeholder="Artist name"></label><label>Album (optional)<input name="album" placeholder="Album"></label>`,async f=>{const u=String(f.get('url')).trim();let parsed;try{parsed=new URL(u)}catch{throw Error('Please paste a valid Spotify track link')};if(parsed.hostname!=='open.spotify.com'||!/^\/track\/[a-zA-Z0-9]+\/?$/.test(parsed.pathname))throw Error('Use a Spotify track link (not an album or playlist).');await put('tracks',{id:uid(),source:'spotify',title:String(f.get('title')).trim(),artist:String(f.get('artist')).trim(),album:String(f.get('album')).trim(),url:'https://open.spotify.com'+parsed.pathname,added:Date.now()});await reload();toast('Spotify link added')},'Add track')}
-function editModal(t){showModal('Edit song details',`<label>Title<input name="title" value="${escapeHTML(t.title)}" required></label><label>Artist<input name="artist" value="${escapeHTML(t.artist)}"></label><label>Album<input name="album" value="${escapeHTML(t.album)}"></label>`,async f=>{await put('tracks',{...t,title:String(f.get('title')).trim(),artist:String(f.get('artist')).trim(),album:String(f.get('album')).trim()});await reload()})}
+function editModal(t){showModal('Edit song details',`<label>Title<input name="title" value="${escapeHTML(t.title)}" required></label><label>Artist<input name="artist" value="${escapeHTML(t.artist)}"></label><label>Album<input name="album" value="${escapeHTML(t.album)}"></label><label>Notes<textarea name="notes" rows="4">${escapeHTML(t.notes)}</textarea></label>`,async f=>{await put('tracks',{...t,title:String(f.get('title')).trim(),artist:String(f.get('artist')).trim(),album:String(f.get('album')).trim(),notes:String(f.get('notes')).trim()});await reload()})}
 function manageModal(t){let options=`<div class="actions" style="justify-content:flex-start;margin-bottom:15px"><button type="button" class="btn" id="editTrack">Edit details</button><button type="button" class="btn" id="removeTrack">Delete track</button></div>`;if(lists.length)options+=`<label>Add to playlist<select name="playlist"><option value="">Choose a playlist…</option>${lists.map(l=>`<option value="${l.id}">${escapeHTML(l.name)}</option>`).join('')}</select></label>`;else options+='<p>Create a playlist first to add this song.</p>';showModal(t.title,options,async f=>{const id=f.get('playlist');if(id){const li=lists.find(x=>x.id===id);if(li&&!li.items.includes(t.id)){li.items.push(t.id);await put('lists',li);toast('Added to playlist')}}else if(view==='playlists'&&currentList)toast('Choose a playlist to add the track');await reload()},'Done');$('editTrack').onclick=()=>{closeModal();editModal(t)};$('removeTrack').onclick=async()=>{if(!confirm('Delete this item from the app? Your original music files will not be affected.'))return;if(playingId===t.id)stopAudio();await del('tracks',t.id);for(const li of lists){li.items=li.items.filter(id=>id!==t.id);await put('lists',li)}closeModal();await reload();toast('Track removed')};if(view==='playlists'&&currentList){const remove=document.createElement('button');remove.className='btn';remove.type='button';remove.textContent='Remove from this playlist';$('editTrack').parentElement.append(remove);remove.onclick=async()=>{const li=lists.find(x=>x.id===currentList);li.items=li.items.filter(id=>id!==t.id);await put('lists',li);closeModal();await reload()}}}
 function stopAudio(){audio.pause();audio.removeAttribute('src');audio.load();if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}playingId=null;$('nowTitle').textContent='Nothing playing';$('nowArtist').textContent='Choose a song from your library';$('play').textContent='▶'}
 function playTrack(t,items){if(t.source==='spotify'){if(playingId)audio.pause();window.open(t.url,'_blank','noopener,noreferrer');toast('Opening this song in Spotify. Spotify plays separately.');$('play').textContent='▶';return}if(!t.file){toast('Original music file is missing');return}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(t.file);playingId=t.id;queue=(items||filtered()).filter(x=>x.source==='owned').map(x=>x.id);audio.src=objectUrl;$('nowTitle').textContent=t.title;$('nowArtist').textContent=t.artist||'Unknown artist';audio.play().then(()=>$('play').textContent='❚❚').catch(()=>toast('Playback not supported for this file format'))}
