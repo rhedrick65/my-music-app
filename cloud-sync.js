@@ -176,19 +176,19 @@
     }
   }
 
-  async function sync() {
+  async function sync(manual = false) {
     if (!account) return;
     if (navigator.locks) {
-      await navigator.locks.request('my-music-cloud-sync', { ifAvailable: true }, lock => {
-        if (lock) return syncLibrary();
+      await navigator.locks.request('my-music-cloud-sync', { ifAvailable: !manual }, lock => {
+        if (lock) return syncLibrary(manual);
         if (running) rerun = true;
       });
     } else {
-      await syncLibrary();
+      await syncLibrary(manual);
     }
   }
 
-  async function syncLibrary() {
+  async function syncLibrary(manual) {
     if (!account) return;
     if (running) {
       rerun = true;
@@ -200,6 +200,8 @@
     }
     running = true;
     status('Syncing music and playlists…');
+    // Keep a quick manual sync visible long enough to register as feedback.
+    const feedback = manual ? new Promise(resolve => setTimeout(resolve, 600)) : Promise.resolve();
     try {
       const changes = await all('syncQueue');
       let failure;
@@ -213,9 +215,11 @@
       }
       if (await pull()) await reload();
       if (failure) throw failure;
+      await feedback;
       status('Synced at ' + new Date().toLocaleTimeString() + ' · ' + account.email);
     } catch (error) {
       await reload();
+      await feedback;
       status('Sync incomplete. Changes will retry. ' + error.message);
     } finally {
       running = false;
@@ -241,7 +245,21 @@
     clearTimeout(window.myMusicSyncTimer);
     window.myMusicSyncTimer = setTimeout(sync, 750);
   };
-  $('cloudNow').onclick = sync;
+  $('cloudNow').onclick = async () => {
+    const button = $('cloudNow');
+    button.disabled = true;
+    button.classList.add('sync-busy');
+    $('cloudNowLabel').textContent = 'Syncing now…';
+    try {
+      await sync(true);
+    } catch (error) {
+      status('Sync incomplete. Changes will retry. ' + error.message);
+    } finally {
+      $('cloudNowLabel').textContent = 'Sync now';
+      button.classList.remove('sync-busy');
+      button.disabled = false;
+    }
+  };
   window.addEventListener('online', () => account ? sync() : initializeCloud());
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sync();
