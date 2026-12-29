@@ -16,7 +16,7 @@
 .storage-toggle.pending{background:#202c3b;color:#a7b8ce;border-style:dashed}
 .storage-toggle small{display:block;font-size:9px;line-height:1.1}
 </style></head><body>
-<div class="app"><aside><div class="brand">♫ <span>My</span> Music</div><div class="navs"><button class="nav active" data-view="library">♫ Library</button><button class="nav" data-view="playlists">☷ Playlists</button><button class="nav" data-view="setup">⚙ Getting started</button></div><div class="note">Your own music, your own playlists.<br><br>Version 3.8 · Offline library and cloud sync. Keep original files backed up.</div></aside><main class="main"><div class="eyebrow">PERSONAL MUSIC COLLECTION</div><div class="head"><h1 id="heading">Your Music Library</h1><div class="actions" id="topActions"><button class="btn" id="spotifyBtn">+ Spotify link</button><button class="btn primary" id="importBtn">+ Import music files</button></div></div><p class="sub" id="subtitle">Your collection, all in one place.</p><div id="storagePanel" style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div class="library-controls" style="margin-bottom:8px"><label>Storage on this device <select id="audioMode"></select></label></div><div id="storageStatus" role="status" style="font-size:13px;color:#c3d1e4">Checking device storage…</div><div class="actions" style="margin-top:9px"><button class="btn" id="protectBtn">Protect saved music</button><button class="btn" id="backupBtn">Export backup</button><button class="btn" id="restoreBtn">Restore backup</button></div><div id="offlineStatus" style="font-size:12px;color:#9eacc2;margin-top:8px"></div></div><section style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><small style="display:block;color:#9eacc2;margin-bottom:4px">Version 3.8</small><div id="cloudStatus" role="status">Checking cloud sync…</div><div class="actions" style="margin-top:9px"><button class="btn hidden" id="cloudConnect">Retry connection</button><button class="btn hidden" id="cloudNow"><span class="sync-spinner" aria-hidden="true"></span><span id="cloudNowLabel">Sync now</span></button></div></section><div id="view"></div></main></div>
+<div class="app"><aside><div class="brand">♫ <span>My</span> Music</div><div class="navs"><button class="nav active" data-view="library">♫ Library</button><button class="nav" data-view="playlists">☷ Playlists</button><button class="nav" data-view="setup">⚙ Getting started</button></div><div class="note">Your own music, your own playlists.<br><br>Version 3.9 · Offline library and cloud sync. Keep original files backed up.</div></aside><main class="main"><div class="eyebrow">PERSONAL MUSIC COLLECTION</div><div class="head"><h1 id="heading">Your Music Library</h1><div class="actions" id="topActions"><button class="btn" id="shareApp">Share app</button><button class="btn" id="spotifyBtn">+ Spotify link</button><button class="btn primary" id="importBtn">+ Import music files</button></div></div><p class="sub" id="subtitle">Your collection, all in one place.</p><div id="storagePanel" style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div class="library-controls" style="margin-bottom:8px"><label>Storage on this device <select id="audioMode"></select></label></div><div id="storageStatus" role="status" style="font-size:13px;color:#c3d1e4">Checking device storage…</div><div class="actions" style="margin-top:9px"><button class="btn" id="protectBtn">Protect saved music</button><button class="btn" id="backupBtn">Export backup</button><button class="btn" id="restoreBtn">Restore backup</button></div><div id="offlineStatus" style="font-size:12px;color:#9eacc2;margin-top:8px"></div></div><section style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><small style="display:block;color:#9eacc2;margin-bottom:4px">Version 3.9</small><div id="cloudStatus" role="status">Checking cloud sync…</div><div class="actions" style="margin-top:9px"><button class="btn hidden" id="cloudConnect">Retry connection</button><button class="btn hidden" id="cloudNow"><span class="sync-spinner" aria-hidden="true"></span><span id="cloudNowLabel">Sync now</span></button></div></section><div id="view"></div></main></div>
 <div class="footer"><div class="now"><strong id="nowTitle">Nothing playing</strong><small id="nowArtist">Choose a song from your library</small></div><div class="controls"><button id="prev" title="Previous">⏮</button><button id="play" class="play" title="Play / Pause">▶</button><button id="next" title="Next">⏭</button></div><div class="progress"><small id="elapsed">0:00</small><input id="seek" type="range" min="0" max="100" value="0" aria-label="Track position"><small id="duration">0:00</small></div></div>
 <div id="modalRoot"></div><div id="toast" class="toast hidden"></div><input type="file" id="files" accept="audio/*,.flac,.mp3,.wav,.m4a,.ogg" multiple hidden><input type="file" id="backupFile" accept=".mymusic,application/octet-stream" hidden><audio id="audio" preload="metadata"></audio>
 <script>
@@ -58,6 +58,26 @@ storageModeSelect.onchange = () => {
   updateStorage();
 };
 
+$('shareApp').onclick = async () => {
+  const url = new URL('./', location.href).href;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'My Music', url });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('My Music link copied.');
+  } catch {
+    showModal('Share My Music', '<label>App link<input readonly value="' + escapeHTML(url) + '"></label>', () => {}, 'Done');
+    const input = $('modalForm').querySelector('input');
+    input.focus();
+    input.select();
+  }
+};
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);
 const toast=s=>{const e=$('toast');e.textContent=s;e.classList.remove('hidden');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.classList.add('hidden'),4000)};
