@@ -11,8 +11,12 @@
 .library-controls label{display:flex;align-items:center;gap:8px;color:#c3d1e4;font-size:13px}
 .library-group h2{font-size:16px;margin:18px 0 8px}
 .modal textarea{display:block;width:100%;margin:8px 0 14px;padding:12px;color:white;background:#111a27;border:1px solid #46566c;border-radius:9px;font:inherit;resize:vertical}
+.storage-toggle{font:inherit;font-size:11px;font-weight:650;border:1px solid #7399c7;min-width:60px}
+.storage-toggle:hover,.storage-toggle:focus-visible{border-color:#c1ddff}
+.storage-toggle.pending{background:#202c3b;color:#a7b8ce;border-style:dashed}
+.storage-toggle small{display:block;font-size:9px;line-height:1.1}
 </style></head><body>
-<div class="app"><aside><div class="brand">♫ <span>My</span> Music</div><div class="navs"><button class="nav active" data-view="library">♫ Library</button><button class="nav" data-view="playlists">☷ Playlists</button><button class="nav" data-view="setup">⚙ Getting started</button></div><div class="note">Your own music, your own playlists.<br><br>Version 3.6 · Offline library and cloud sync. Keep original files backed up.</div></aside><main class="main"><div class="eyebrow">PERSONAL MUSIC COLLECTION</div><div class="head"><h1 id="heading">Your Music Library</h1><div class="actions" id="topActions"><button class="btn" id="spotifyBtn">+ Spotify link</button><button class="btn primary" id="importBtn">+ Import music files</button></div></div><p class="sub" id="subtitle">Your collection, all in one place.</p><div id="storagePanel" style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div class="library-controls" style="margin-bottom:8px"><label>Storage on this device <select id="audioMode"></select></label></div><div id="storageStatus" role="status" style="font-size:13px;color:#c3d1e4">Checking device storage…</div><div class="actions" style="margin-top:9px"><button class="btn" id="protectBtn">Protect saved music</button><button class="btn" id="backupBtn">Export backup</button><button class="btn" id="restoreBtn">Restore backup</button></div><div id="offlineStatus" style="font-size:12px;color:#9eacc2;margin-top:8px"></div></div><section style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><small style="display:block;color:#9eacc2;margin-bottom:4px">Version 3.6</small><div id="cloudStatus" role="status">Checking cloud sync…</div><div class="actions" style="margin-top:9px"><button class="btn hidden" id="cloudConnect">Retry connection</button><button class="btn hidden" id="cloudNow"><span class="sync-spinner" aria-hidden="true"></span><span id="cloudNowLabel">Sync now</span></button></div></section><div id="view"></div></main></div>
+<div class="app"><aside><div class="brand">♫ <span>My</span> Music</div><div class="navs"><button class="nav active" data-view="library">♫ Library</button><button class="nav" data-view="playlists">☷ Playlists</button><button class="nav" data-view="setup">⚙ Getting started</button></div><div class="note">Your own music, your own playlists.<br><br>Version 3.7 · Offline library and cloud sync. Keep original files backed up.</div></aside><main class="main"><div class="eyebrow">PERSONAL MUSIC COLLECTION</div><div class="head"><h1 id="heading">Your Music Library</h1><div class="actions" id="topActions"><button class="btn" id="spotifyBtn">+ Spotify link</button><button class="btn primary" id="importBtn">+ Import music files</button></div></div><p class="sub" id="subtitle">Your collection, all in one place.</p><div id="storagePanel" style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div class="library-controls" style="margin-bottom:8px"><label>Storage on this device <select id="audioMode"></select></label></div><div id="storageStatus" role="status" style="font-size:13px;color:#c3d1e4">Checking device storage…</div><div class="actions" style="margin-top:9px"><button class="btn" id="protectBtn">Protect saved music</button><button class="btn" id="backupBtn">Export backup</button><button class="btn" id="restoreBtn">Restore backup</button></div><div id="offlineStatus" style="font-size:12px;color:#9eacc2;margin-top:8px"></div></div><section style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><small style="display:block;color:#9eacc2;margin-bottom:4px">Version 3.7</small><div id="cloudStatus" role="status">Checking cloud sync…</div><div class="actions" style="margin-top:9px"><button class="btn hidden" id="cloudConnect">Retry connection</button><button class="btn hidden" id="cloudNow"><span class="sync-spinner" aria-hidden="true"></span><span id="cloudNowLabel">Sync now</span></button></div></section><div id="view"></div></main></div>
 <div class="footer"><div class="now"><strong id="nowTitle">Nothing playing</strong><small id="nowArtist">Choose a song from your library</small></div><div class="controls"><button id="prev" title="Previous">⏮</button><button id="play" class="play" title="Play / Pause">▶</button><button id="next" title="Next">⏭</button></div><div class="progress"><small id="elapsed">0:00</small><input id="seek" type="range" min="0" max="100" value="0" aria-label="Track position"><small id="duration">0:00</small></div></div>
 <div id="modalRoot"></div><div id="toast" class="toast hidden"></div><input type="file" id="files" accept="audio/*,.flac,.mp3,.wav,.m4a,.ogg" multiple hidden><input type="file" id="backupFile" accept=".mymusic,application/octet-stream" hidden><audio id="audio" preload="metadata"></audio>
 <script>
@@ -21,23 +25,25 @@ const $=id=>document.getElementById(id), audio=$('audio');let db, tracks=[],list
 const audioModes = { all: 'Download all songs', selected: 'Download selected songs', stream: 'Stream from cloud' };
 let audioMode = 'all';
 let offlineSongs = new Set();
+let offlineDrafts = new Map();
 try {
   const saved = JSON.parse(localStorage.getItem('my-music-audio-storage'));
   if (Object.hasOwn(audioModes, saved?.mode)) audioMode = saved.mode;
   if (Array.isArray(saved?.songs)) offlineSongs = new Set(saved.songs);
+  if (Array.isArray(saved?.drafts)) offlineDrafts = new Map(saved.drafts);
 } catch {}
 
 function keepOnDevice(id) {
   return audioMode === 'all' || (audioMode === 'selected' && offlineSongs.has(id));
 }
 
-function saveAudioPreferences() {
+function saveAudioPreferences(scheduleSync = true) {
   try {
-    localStorage.setItem('my-music-audio-storage', JSON.stringify({ mode: audioMode, songs: [...offlineSongs] }));
+    localStorage.setItem('my-music-audio-storage', JSON.stringify({ mode: audioMode, songs: [...offlineSongs], drafts: [...offlineDrafts] }));
   } catch {
     toast('This browser could not save your storage preferences.');
   }
-  window.requestMyMusicSync?.();
+  if (scheduleSync) window.requestMyMusicSync?.();
 }
 
 const storageModeSelect = $('audioMode');
@@ -48,6 +54,7 @@ storageModeSelect.value = audioMode;
 storageModeSelect.onchange = () => {
   audioMode = storageModeSelect.value;
   saveAudioPreferences();
+  render();
   updateStorage();
 };
 
@@ -204,7 +211,42 @@ function render(){if(view==='library'){ $('heading').textContent='Your Music Lib
 else if(view==='playlists'){$('heading').textContent='Your Playlists';$('subtitle').textContent='Save any combination of your songs and Spotify links.';$('topActions').classList.add('hidden');if(currentList&&!lists.some(x=>x.id===currentList))currentList=null;let lis=lists.find(x=>x.id===currentList);$('view').innerHTML=`<div class="actions" style="margin:24px 0"><button class="btn primary" data-action="newlist">+ New playlist</button>${lis?`<button class="btn" data-action="rename">Rename</button><button class="btn" data-action="deletelist">Delete playlist</button>`:''}</div><div class="playlists"><button class="playlist ${!currentList?'active':''}" data-action="alllists">All music</button>${lists.map(x=>`<button class="playlist ${x.id===currentList?'active':''}" data-action="selectlist" data-id="${x.id}">${escapeHTML(x.name)} · ${x.items.length}</button>`).join('')}</div>${searchMarkup()}${trackMarkup(filtered())}`}
 else{$('heading').textContent='Getting Started';$('subtitle').textContent='A simple first version you can test today.';$('topActions').classList.add('hidden');$('view').innerHTML=`<div class="help"><h2>1. Import some music</h2><p>Rip a CD into FLAC or MP3 files, then click <b>Import music files</b> under Library. Files are saved on this device and synced to your private cloud library when you sign in. The originals stay where they are.</p><h2>2. Fix song details</h2><p>Use the <b>Edit</b> button beside any imported track to enter the artist and album names. This prototype initially guesses the song title from the filename.</p><h2>3. Create a playlist</h2><p>Go to Playlists, select <b>New playlist</b>, and add tracks with the <b>+</b> button.</p><h2>4. Add Spotify links</h2><p>From Spotify, copy a track link and paste it using the <b>Spotify link</b> button. Spotify items are bookmarks and open in the Spotify app; this app does not stream Spotify audio.</p><h2>Important limitations</h2><p>Install from Safari using Share → Add to Home Screen (enable Open as Web App if offered). Import music inside that installed app. Use Protect saved music to request persistent device storage. Export backups to Files. Sign in with the same My Music account on each device to sync your library. Keep originals: iOS can remove app data, particularly if storage protection is not granted.</p></div>`}}
 function searchMarkup(){return `<input id="search" class="search" placeholder="Search songs, artists, albums, or notes…" value="${escapeHTML(query)}" aria-label="Search library">`}
-function trackMarkup(items){if(!items.length)return `<div class="songlist"><div class="empty"><strong>${tracks.length?'No matching songs':'Your collection starts here'}</strong>${tracks.length?'Try another search, or choose a different playlist.':'Import tracks from a CD or add a Spotify song link to begin.'}</div></div>`;return `<div class="songlist">${items.map(t=>`<div class="track"><div class="art">${t.source==='spotify'?'◉':'♫'}</div><div><div class="title">${escapeHTML(t.title)}</div><div class="meta">${escapeHTML(t.artist||'Unknown artist')}${t.date ? ' · ' + escapeHTML(t.date) : ''}</div></div><div class="album">${escapeHTML(t.album||'Unknown album')}</div><div><span class="pill ${t.source==='spotify'?'spotify':''}">${t.source==='spotify'?'Spotify':t.file?'Offline':'Cloud'}</span></div><div style="display:flex;gap:5px;justify-content:flex-end"><button class="smallbtn" title="${t.source==='spotify'?'Open Spotify':'Play'}" data-action="start" data-id="${t.id}">${t.source==='spotify'?'↗':'▶'}</button><button class="smallbtn" title="${currentList&&view==='playlists'?'Remove from playlist':'More options'}" data-action="more" data-id="${t.id}">•••</button></div></div>`).join('')}</div>`}
+function stagedOffline(id) {
+  return offlineDrafts.get(id) ?? offlineSongs.has(id);
+}
+
+function toggleOffline(id) {
+  const desired = !stagedOffline(id);
+  if (desired === offlineSongs.has(id)) offlineDrafts.delete(id);
+  else offlineDrafts.set(id, desired);
+  saveAudioPreferences(false);
+  render();
+}
+
+function applyOfflineSelections() {
+  if (audioMode !== 'selected' || !offlineDrafts.size) return;
+  for (const [id, desired] of offlineDrafts) {
+    if (desired) offlineSongs.add(id);
+    else offlineSongs.delete(id);
+  }
+  offlineDrafts.clear();
+  saveAudioPreferences(false);
+  render();
+}
+
+function storageBadge(track) {
+  if (track.source === 'spotify') return '<span class="pill spotify">Spotify</span>';
+  const available = Boolean(track.file);
+  if (audioMode !== 'selected') return `<span class="pill">${available ? 'Offline' : 'Cloud'}</span>`;
+  const desired = stagedOffline(track.id);
+  const pending = offlineDrafts.has(track.id) || desired !== available;
+  const label = desired ? 'Offline' : 'Cloud';
+  const nextAction = desired ? 'Switch to cloud' : 'Keep offline';
+  const description = pending ? label + ' pending. Select Sync now. ' : label + '. ';
+  return `<button type="button" class="pill storage-toggle${pending ? ' pending' : ''}" data-action="toggleOffline" data-id="${escapeHTML(track.id)}" aria-label="${description + nextAction} for ${escapeHTML(track.title)}">${label}${pending ? '<small>Pending</small>' : ''}</button>`;
+}
+
+function trackMarkup(items){if(!items.length)return `<div class="songlist"><div class="empty"><strong>${tracks.length?'No matching songs':'Your collection starts here'}</strong>${tracks.length?'Try another search, or choose a different playlist.':'Import tracks from a CD or add a Spotify song link to begin.'}</div></div>`;return `<div class="songlist">${items.map(t=>`<div class="track"><div class="art">${t.source==='spotify'?'◉':'♫'}</div><div><div class="title">${escapeHTML(t.title)}</div><div class="meta">${escapeHTML(t.artist||'Unknown artist')}${t.date ? ' · ' + escapeHTML(t.date) : ''}</div></div><div class="album">${escapeHTML(t.album||'Unknown album')}</div><div>${storageBadge(t)}</div><div style="display:flex;gap:5px;justify-content:flex-end"><button class="smallbtn" title="${t.source==='spotify'?'Open Spotify':'Play'}" data-action="start" data-id="${t.id}">${t.source==='spotify'?'↗':'▶'}</button><button class="smallbtn" title="${currentList&&view==='playlists'?'Remove from playlist':'More options'}" data-action="more" data-id="${t.id}">•••</button></div></div>`).join('')}</div>`}
 function showModal(title,body,onSubmit,button='Save'){const root=$('modalRoot');root.innerHTML=`<div class="modalback"><form class="modal" id="modalForm"><h2>${escapeHTML(title)}</h2>${body}<div class="actions"><button class="btn" type="button" id="cancelModal">Cancel</button><button class="btn primary" type="submit">${escapeHTML(button)}</button></div></form></div>`;$('cancelModal').onclick=closeModal;$('modalForm').onsubmit=async e=>{e.preventDefault();try{await onSubmit(new FormData(e.currentTarget));closeModal()}catch(err){toast(err.message||'Could not save')}}}
 function closeModal(){$('modalRoot').innerHTML=''}
 async function importFiles(fileList){let success=0,failed=false;for(const file of fileList){if(!(/\.(mp3|flac|wav|m4a|ogg|aac)$/i.test(file.name)||file.type.startsWith('audio/')))continue;try{await put('tracks',{id:uid(),source:'owned',title:nameFromFile(file.name),artist:'',album:'',file,added:Date.now()});success++}catch(e){failed=true;break}}await reload();toast(`Saved ${success} music file${success===1?'':'s'} on this device.${failed?' Storage full or unavailable; remaining files not saved.':''}`)}
@@ -215,15 +257,13 @@ function addOfflineAction(track) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'btn';
-  const selected = offlineSongs.has(track.id);
+  const selected = stagedOffline(track.id);
   button.textContent = selected ? 'Stop keeping offline' : 'Keep offline';
   $('editTrack').parentElement.append(button);
   button.onclick = () => {
-    if (selected) offlineSongs.delete(track.id);
-    else offlineSongs.add(track.id);
-    saveAudioPreferences();
+    toggleOffline(track.id);
     closeModal();
-    toast('Offline selection saved. Changes apply on sync.');
+    toast('Offline selection saved. Tap Sync now to apply.');
   };
 }
 function manageModal(t){let options=`<div class="actions" style="justify-content:flex-start;margin-bottom:15px"><button type="button" class="btn" id="editTrack">Edit details</button><button type="button" class="btn" id="removeTrack">Delete track</button></div>`;if(lists.length)options+=`<label>Add to playlist<select name="playlist"><option value="">Choose a playlist…</option>${lists.map(l=>`<option value="${l.id}">${escapeHTML(l.name)}</option>`).join('')}</select></label>`;else options+='<p>Create a playlist first to add this song.</p>';showModal(t.title,options,async f=>{const id=f.get('playlist');if(id){const li=lists.find(x=>x.id===id);if(li&&!li.items.includes(t.id)){li.items.push(t.id);await put('lists',li);toast('Added to playlist')}}else if(view==='playlists'&&currentList)toast('Choose a playlist to add the track');await reload()},'Done');$('editTrack').onclick=()=>{closeModal();editModal(t)};addOfflineAction(t);$('removeTrack').onclick=async()=>{if(!confirm('Delete this item from the app? Your original music files will not be affected.'))return;if(playingId===t.id)stopAudio();await del('tracks',t.id);for(const li of lists){li.items=li.items.filter(id=>id!==t.id);await put('lists',li)}closeModal();await reload();toast('Track removed')};if(view==='playlists'&&currentList){const remove=document.createElement('button');remove.className='btn';remove.type='button';remove.textContent='Remove from this playlist';$('editTrack').parentElement.append(remove);remove.onclick=async()=>{const li=lists.find(x=>x.id===currentList);li.items=li.items.filter(id=>id!==t.id);await put('lists',li);closeModal();await reload()}}}
@@ -268,7 +308,7 @@ async function playTrack(track, items) {
 }
 function step(direction){if(!queue.length)return;const idx=queue.indexOf(playingId),next=queue[(idx+direction+queue.length)%queue.length],t=tracks.find(x=>x.id===next);if(t)playTrack(t,queue.map(id=>tracks.find(x=>x.id===id)).filter(Boolean))}
 function createList(){showModal('New playlist','<label>Playlist name<input name="name" required placeholder="Road trip, favorites, etc."></label>',async f=>{const name=String(f.get('name')).trim();if(!name)throw Error('Enter a playlist name');const l={id:uid(),name,items:[]};await put('lists',l);currentList=l.id;await reload()})}
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id,t=tracks.find(t=>t.id===id);if(a==='start'&&t)playTrack(t,filtered());if(a==='more'&&t)manageModal(t);if(a==='newlist')createList();if(a==='selectlist'){currentList=id;query='';render()}if(a==='alllists'){currentList=null;query='';render()}if(a==='rename'){const l=lists.find(x=>x.id===currentList);if(!l)return;showModal('Rename playlist',`<label>Name<input name="name" required value="${escapeHTML(l.name)}"></label>`,async f=>{l.name=String(f.get('name')).trim();await put('lists',l);await reload()})}if(a==='deletelist'){if(confirm('Delete this playlist? The music files will remain in your library.')){await del('lists',currentList);currentList=null;await reload()}}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id,t=tracks.find(t=>t.id===id);if(a==='toggleOffline'&&t){toggleOffline(id);$('view').querySelector('[data-action="toggleOffline"][data-id="'+CSS.escape(id)+'"]')?.focus()}if(a==='start'&&t)playTrack(t,filtered());if(a==='more'&&t)manageModal(t);if(a==='newlist')createList();if(a==='selectlist'){currentList=id;query='';render()}if(a==='alllists'){currentList=null;query='';render()}if(a==='rename'){const l=lists.find(x=>x.id===currentList);if(!l)return;showModal('Rename playlist',`<label>Name<input name="name" required value="${escapeHTML(l.name)}"></label>`,async f=>{l.name=String(f.get('name')).trim();await put('lists',l);await reload()})}if(a==='deletelist'){if(confirm('Delete this playlist? The music files will remain in your library.')){await del('lists',currentList);currentList=null;await reload()}}});
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{query='';choose(b.dataset.view)});
 $('view').addEventListener('input',e=>{if(e.target.id==='search'){const val=e.target.value;query=val;const focus=e.target.selectionStart;render();$('search')?.focus();$('search')?.setSelectionRange(focus,focus)}});
 $('importBtn').onclick=()=>$('files').click();$('files').onchange=async e=>{await importFiles(e.target.files);e.target.value=''};$('spotifyBtn').onclick=spotifyModal;
@@ -285,4 +325,4 @@ $('backupFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';i
 async function setupOffline(){const el=$('offlineStatus');if(!('serviceWorker' in navigator)||!window.isSecureContext){el.textContent='Offline launch requires HTTPS hosting.';return}try{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;el.textContent='Offline app ready. Downloaded songs can play without internet.'}catch{el.textContent='Offline setup unavailable. Check that sw.js is uploaded.'}}
 
 document.addEventListener('DOMContentLoaded',async()=>{try{db=await openDB();await reload();setupOffline();window.initializeMyMusicCloud()}catch(err){$('view').innerHTML='<div class="empty"><strong>Browser storage unavailable</strong>Open the installed app or Safari in normal browsing mode, not Private Browsing.</div>';toast(err.message || 'Browser database unavailable')}});
-</script><script src="./cloud-config.js"></script><script src="./cloud-sync.js?v=10"></script></body></html>
+</script><script src="./cloud-config.js"></script><script src="./cloud-sync.js?v=11"></script></body></html>

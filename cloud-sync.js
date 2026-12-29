@@ -273,6 +273,7 @@
     button.classList.add('sync-busy');
     $('cloudNowLabel').textContent = 'Syncing now…';
     try {
+      applyOfflineSelections();
       await sync(true);
     } catch (error) {
       status('Sync incomplete. Changes will retry. ' + error.message);
