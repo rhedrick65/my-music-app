@@ -99,7 +99,10 @@
     let path = cloudPath || null;
     if (file && !path) {
       path = account.id + '/' + change.version;
-      const { error } = await client.storage.from('my-music-audio').upload(path, file, {
+      // Send raw bytes so Safari does not have to serialize an IndexedDB File as multipart data.
+      const bytes = await file.arrayBuffer();
+      if (!bytes.byteLength) throw Error('This device has an empty audio file for “' + value.title + '”. Reimport the original.');
+      const { error } = await client.storage.from('my-music-audio').upload(path, bytes, {
         upsert: true,
         contentType: file.type || 'application/octet-stream'
       });
