@@ -17,7 +17,7 @@
 .storage-toggle small{display:block;font-size:9px;line-height:1.1}
 .upgrade-history{max-height:55vh;overflow:auto;padding:0 8px 0 22px;color:#c3d1e4}.upgrade-history li{padding:7px 0}.upgrade-history strong{display:block;color:#fff;margin-bottom:3px}
 </style></head><body>
-<div class="app"><aside><div class="brand">♫ <span>My</span> Music</div><div class="navs"><button class="nav active" data-view="library">♫ Library</button><button class="nav" data-view="playlists">☷ Playlists</button><button class="nav" data-view="setup">⚙ Getting started</button></div><div class="note">Your own music, your own playlists.<br><br>Version 3.10 · Offline library and cloud sync. Keep original files backed up.</div></aside><main class="main"><div class="eyebrow">PERSONAL MUSIC COLLECTION</div><div class="head"><h1 id="heading">Your Music Library</h1><div class="actions" id="topActions"><button class="btn" id="shareApp">Share app</button><button class="btn" id="spotifyBtn">+ Spotify link</button><button class="btn primary" id="importBtn">+ Import music files</button></div></div><p class="sub" id="subtitle">Your collection, all in one place.</p><div id="storagePanel" style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div class="library-controls" style="margin-bottom:8px"><label>Storage on this device <select id="audioMode"></select></label></div><div id="storageStatus" role="status" style="font-size:13px;color:#c3d1e4">Checking device storage…</div><div class="actions" style="margin-top:9px"><button class="btn" id="protectBtn">Protect saved music</button><button class="btn" id="backupBtn">Export backup</button><button class="btn" id="restoreBtn">Restore backup</button></div><div id="offlineStatus" style="font-size:12px;color:#9eacc2;margin-top:8px"></div></div><section style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div class="actions" style="align-items:center;margin-bottom:8px"><small style="color:#9eacc2">Version 3.10</small><button class="btn" id="upgradeHistory">Upgrade history</button></div><div id="cloudStatus" role="status">Checking cloud sync…</div><div class="actions" style="margin-top:9px"><button class="btn hidden" id="cloudConnect">Retry connection</button><button class="btn hidden" id="cloudNow"><span class="sync-spinner" aria-hidden="true"></span><span id="cloudNowLabel">Sync now</span></button></div></section><div id="view"></div></main></div>
+<div class="app"><aside><div class="brand">♫ <span>My</span> Music</div><div class="navs"><button class="nav active" data-view="library">♫ Library</button><button class="nav" data-view="playlists">☷ Playlists</button><button class="nav" data-view="setup">⚙ Getting started</button></div><div class="note">Your own music, your own playlists.<br><br>Version 3.11 · Offline library and cloud sync. Keep original files backed up.</div></aside><main class="main"><div class="eyebrow">PERSONAL MUSIC COLLECTION</div><div class="head"><h1 id="heading">Your Music Library</h1><div class="actions" id="topActions"><button class="btn" id="videoImport">Import audio from video</button><input id="videoFile" type="file" accept=".mov,.mp4,video/quicktime,video/mp4" hidden><button class="btn" id="shareApp">Share app</button><button class="btn" id="spotifyBtn">+ Spotify link</button><button class="btn primary" id="importBtn">+ Import music files</button></div></div><p class="sub" id="subtitle">Your collection, all in one place.</p><div id="storagePanel" style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div class="library-controls" style="margin-bottom:8px"><label>Storage on this device <select id="audioMode"></select></label></div><div id="storageStatus" role="status" style="font-size:13px;color:#c3d1e4">Checking device storage…</div><div class="actions" style="margin-top:9px"><button class="btn" id="protectBtn">Protect saved music</button><button class="btn" id="backupBtn">Export backup</button><button class="btn" id="restoreBtn">Restore backup</button></div><div id="offlineStatus" style="font-size:12px;color:#9eacc2;margin-top:8px"></div></div><section style="background:#1b2432;border:1px solid #334156;border-radius:12px;padding:12px;margin:0 0 16px"><div class="actions" style="align-items:center;margin-bottom:8px"><small style="color:#9eacc2">Version 3.11</small><button class="btn" id="upgradeHistory">Upgrade history</button></div><div id="cloudStatus" role="status">Checking cloud sync…</div><div class="actions" style="margin-top:9px"><button class="btn hidden" id="cloudConnect">Retry connection</button><button class="btn hidden" id="cloudNow"><span class="sync-spinner" aria-hidden="true"></span><span id="cloudNowLabel">Sync now</span></button></div></section><div id="view"></div></main></div>
 <div class="footer"><div class="now"><strong id="nowTitle">Nothing playing</strong><small id="nowArtist">Choose a song from your library</small></div><div class="controls"><button id="prev" title="Previous">⏮</button><button id="play" class="play" title="Play / Pause">▶</button><button id="next" title="Next">⏭</button></div><div class="progress"><small id="elapsed">0:00</small><input id="seek" type="range" min="0" max="100" value="0" aria-label="Track position"><small id="duration">0:00</small></div></div>
 <div id="modalRoot"></div><div id="toast" class="toast hidden"></div><input type="file" id="files" accept="audio/*,.flac,.mp3,.wav,.m4a,.ogg" multiple hidden><input type="file" id="backupFile" accept=".mymusic,application/octet-stream" hidden><audio id="audio" preload="metadata"></audio>
 <script>
@@ -81,21 +81,22 @@ $('shareApp').onclick = async () => {
 };
 // Add each release to the top of this list when publishing an update.
 const releaseHistory = [
-  ['3.10', 'Added Upgrade history with a list of versions and their changes.'],
-  ['3.9', 'Added Share app to send or copy the My Music link.'],
-  ['3.8', 'Renamed the downloaded-song badge to Local.'],
-  ['3.7', 'Made the Cloud and Local badges toggle buttons in selected-download mode. Pending changes apply with Sync now.'],
-  ['3.6', 'Added per-device storage choices: download all songs, download selected songs, or stream from the cloud.'],
-  ['3.5', 'Added an optional song date and the ability to sort by it.'],
-  ['3.4', 'Added library sorting and grouping, plus searchable notes that sync with each song.'],
-  ['3.3', 'Added a spinner and progress label to Sync now.'],
-  ['3.2', 'Improved iPhone app updates and added a visible version label.'],
-  ['3.0', 'Added private cloud sync for music and playlists across devices.'],
-  ['2.0', 'Added offline libraries and backup export and restore.']
+  ['3.11', '2026-12-29', 'Added MOV and MP4 audio import and dates in Upgrade history.'],
+  ['3.10', '2026-12-29', 'Added Upgrade history with a list of versions and their changes.'],
+  ['3.9', '2026-12-29', 'Added Share app to send or copy the My Music link.'],
+  ['3.8', '2026-12-29', 'Renamed the downloaded-song badge to Local.'],
+  ['3.7', '2026-12-29', 'Made the Cloud and Local badges toggle buttons in selected-download mode. Pending changes apply with Sync now.'],
+  ['3.6', '2026-12-29', 'Added per-device storage choices: download all songs, download selected songs, or stream from the cloud.'],
+  ['3.5', '2026-12-29', 'Added an optional song date and the ability to sort by it.'],
+  ['3.4', '2026-12-29', 'Added library sorting and grouping, plus searchable notes that sync with each song.'],
+  ['3.3', '2026-12-28', 'Added a spinner and progress label to Sync now.'],
+  ['3.2', '2026-12-28', 'Improved iPhone app updates and added a visible version label.'],
+  ['3.0', '2026-12-28', 'Added private cloud sync for music and playlists across devices.'],
+  ['2.0', '2026-11-21', 'Added offline libraries and backup export and restore.']
 ];
 $('upgradeHistory').onclick = () => {
-  const entries = releaseHistory.map(([version, summary]) =>
-    '<li><strong>Version ' + escapeHTML(version) + '</strong>' + escapeHTML(summary) + '</li>'
+  const entries = releaseHistory.map(([version, date, summary]) =>
+    '<li><strong>Version ' + escapeHTML(version) + ' · <time datetime="' + date + '">' + new Date(date + 'T12:00:00Z').toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }) + '</time></strong>' + escapeHTML(summary) + '</li>'
   ).join('');
   showModal('Upgrade history', '<ol class="upgrade-history">' + entries + '</ol>', () => {}, 'Done');
   $('cancelModal').classList.add('hidden');
@@ -354,6 +355,72 @@ function createList(){showModal('New playlist','<label>Playlist name<input name=
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id,t=tracks.find(t=>t.id===id);if(a==='toggleOffline'&&t){toggleOffline(id);$('view').querySelector('[data-action="toggleOffline"][data-id="'+CSS.escape(id)+'"]')?.focus()}if(a==='start'&&t)playTrack(t,filtered());if(a==='more'&&t)manageModal(t);if(a==='newlist')createList();if(a==='selectlist'){currentList=id;query='';render()}if(a==='alllists'){currentList=null;query='';render()}if(a==='rename'){const l=lists.find(x=>x.id===currentList);if(!l)return;showModal('Rename playlist',`<label>Name<input name="name" required value="${escapeHTML(l.name)}"></label>`,async f=>{l.name=String(f.get('name')).trim();await put('lists',l);await reload()})}if(a==='deletelist'){if(confirm('Delete this playlist? The music files will remain in your library.')){await del('lists',currentList);currentList=null;await reload()}}});
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{query='';choose(b.dataset.view)});
 $('view').addEventListener('input',e=>{if(e.target.id==='search'){const val=e.target.value;query=val;const focus=e.target.selectionStart;render();$('search')?.focus();$('search')?.setSelectionRange(focus,focus)}});
+function wavFromAudio(buffer) {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index));
+  const bytesPerFrame = channels.length * 2;
+  const audioBytes = buffer.length * bytesPerFrame;
+  const wav = new DataView(new ArrayBuffer(44 + audioBytes));
+  const tag = (offset, text) => [...text].forEach((char, index) => wav.setUint8(offset + index, char.charCodeAt(0)));
+  tag(0, 'RIFF');
+  wav.setUint32(4, 36 + audioBytes, true);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  wav.setUint32(16, 16, true);
+  wav.setUint16(20, 1, true);
+  wav.setUint16(22, channels.length, true);
+  wav.setUint32(24, buffer.sampleRate, true);
+  wav.setUint32(28, buffer.sampleRate * bytesPerFrame, true);
+  wav.setUint16(32, bytesPerFrame, true);
+  wav.setUint16(34, 16, true);
+  tag(36, 'data');
+  wav.setUint32(40, audioBytes, true);
+  let offset = 44;
+  for (let frame = 0; frame < buffer.length; frame++) {
+    for (const channel of channels) {
+      const sample = Math.max(-1, Math.min(1, channel[frame]));
+      wav.setInt16(offset, sample * (sample < 0 ? 32768 : 32767), true);
+      offset += 2;
+    }
+  }
+  return wav.buffer;
+}
+
+$('videoImport').onclick = () => $('videoFile').click();
+$('videoFile').onchange = async event => {
+  const video = event.target.files[0];
+  event.target.value = '';
+  if (!video) return;
+  if (!/\.(mov|mp4)$/i.test(video.name)) {
+    toast('Choose a MOV or MP4 video.');
+    return;
+  }
+  const button = $('videoImport');
+  button.disabled = true;
+  button.textContent = 'Extracting audio…';
+  let context;
+  try {
+    const AudioDecoderContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioDecoderContext) throw Error('Audio extraction is unavailable in this browser.');
+    context = new AudioDecoderContext();
+    let decoded;
+    try {
+      decoded = await context.decodeAudioData(await video.arrayBuffer());
+    } catch {
+      throw Error('This browser could not read the audio. Try an MP4 with AAC audio.');
+    }
+    if (!decoded.length) throw Error('This video has no audio to import.');
+    const name = video.name.replace(/\.(mov|mp4)$/i, '.wav');
+    const audioFile = new File([wavFromAudio(decoded)], name, { type: 'audio/wav' });
+    await importFiles([audioFile]);
+  } catch (error) {
+    toast('Video import failed. ' + error.message);
+  } finally {
+    if (context) await context.close().catch(() => {});
+    button.textContent = 'Import audio from video';
+    button.disabled = false;
+  }
+};
+
 $('importBtn').onclick=()=>$('files').click();$('files').onchange=async e=>{await importFiles(e.target.files);e.target.value=''};$('spotifyBtn').onclick=spotifyModal;
 $('play').onclick=()=>{if(!playingId){const t=filtered().find(t=>t.source==='owned');if(t)playTrack(t,filtered());return}if(audio.paused)audio.play();else audio.pause()};$('next').onclick=()=>step(1);$('prev').onclick=()=>{if(audio.currentTime>3)audio.currentTime=0;else step(-1)};
 audio.onplay=()=>$('play').textContent='❚❚';audio.onpause=()=>$('play').textContent='▶';audio.onended=()=>{const idx=queue.indexOf(playingId);if(idx!==-1&&idx<queue.length-1)step(1);else{$('play').textContent='▶'}};
