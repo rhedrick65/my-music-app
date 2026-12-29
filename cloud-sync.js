@@ -95,7 +95,7 @@
   }
 
   async function upload(change, value) {
-    const { file, cloudPath, ...metadata } = value || {};
+    const { file, cloudPath, cloudName, cloudType, ...metadata } = value || {};
     let path = cloudPath || null;
     if (file && !path) {
       path = account.id + '/' + change.version;
@@ -115,8 +115,8 @@
       deleted: !value,
       metadata,
       audio_path: path,
-      audio_type: file?.type || '',
-      audio_name: file?.name || ''
+      audio_type: file?.type || cloudType || '',
+      audio_name: file?.name || cloudName || ''
     });
     if (error) throw error;
     await new Promise((resolve, reject) => {
@@ -125,7 +125,9 @@
       const request = pending.get(change.id);
       request.onsuccess = () => {
         if (request.result?.version !== change.version) return;
-        if (file) tx.objectStore(change.collection).put({ ...value, cloudPath: path });
+        if (file) tx.objectStore(change.collection).put({
+          ...value, cloudPath: path, cloudName: file.name, cloudType: file.type
+        });
         pending.delete(change.id);
       };
       tx.oncomplete = resolve;
@@ -153,27 +155,45 @@
           changed = true;
           continue;
         }
-        const { file, cloudPath, ...metadata } = previous || {};
-        const sameAudio = cloudPath === row.audio_path && Boolean(file);
-        if (previous && (!row.audio_path || sameAudio) &&
+        const { file, cloudPath, cloudName, cloudType, ...metadata } = previous || {};
+        const keepAudio = Boolean(row.audio_path && keepOnDevice(row.item_id));
+        const sameAudio = keepAudio && cloudPath === row.audio_path && Boolean(file);
+        if (previous && (cloudPath || null) === row.audio_path &&
+            (cloudName || '') === row.audio_name && (cloudType || '') === row.audio_type &&
+            (keepAudio ? sameAudio : !file) &&
             Object.keys(row.metadata).length === Object.keys(metadata).length &&
             Object.keys(metadata).every(key =>
               JSON.stringify(metadata[key]) === JSON.stringify(row.metadata[key]))) continue;
         const value = { ...row.metadata, id: row.item_id };
         if (row.audio_path) {
           value.cloudPath = row.audio_path;
+          value.cloudName = row.audio_name;
+          value.cloudType = row.audio_type;
           if (sameAudio) value.file = file;
-          else {
-            const { data: blob, error } = await client.storage.from('my-music-audio').download(row.audio_path);
-            if (error) throw error;
-            value.file = new File([blob], row.audio_name || value.title, { type: row.audio_type || blob.type });
-          }
+          else if (keepAudio) value.file = await downloadAudio(value);
         }
         await applyRemote(row, value);
         changed = true;
       }
       if (data.length < pageSize) return changed;
     }
+  }
+
+  function audioBucket() {
+    if (!account || !navigator.onLine) throw Error('Go online and sign in to access cloud audio.');
+    return client.storage.from('my-music-audio');
+  }
+
+  async function downloadAudio(track) {
+    const { data: blob, error } = await audioBucket().download(track.cloudPath);
+    if (error) throw error;
+    return new File([blob], track.cloudName || track.title, { type: track.cloudType || blob.type });
+  }
+
+  async function streamAudio(track) {
+    const { data, error } = await audioBucket().createSignedUrl(track.cloudPath, 3600);
+    if (error) throw error;
+    return data.signedUrl;
   }
 
   async function sync(manual = false) {
@@ -241,6 +261,8 @@
   }
 
   window.initializeMyMusicCloud = initializeCloud;
+  window.downloadMyMusicAudio = downloadAudio;
+  window.streamMyMusicAudio = streamAudio;
   window.requestMyMusicSync = () => {
     clearTimeout(window.myMusicSyncTimer);
     window.myMusicSyncTimer = setTimeout(sync, 750);
