@@ -1,0 +1,249 @@
+(() => {
+  'use strict';
+
+  const config = window.myMusicCloud;
+  let client;
+  let account;
+  let running = false;
+  let rerun = false;
+
+  function status(message) {
+    $('cloudStatus').textContent = message;
+  }
+
+  async function initializeCloud() {
+    if (!config?.url || !config?.publishableKey) {
+      status('Cloud sync is waiting for Supabase setup.');
+      return;
+    }
+
+    status('Connecting to cloud sync…');
+    try {
+      if (!client) {
+        const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm');
+        client = createClient(config.url, config.publishableKey);
+      }
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      if (data.session) await connect(data.session.user);
+      else showSignIn();
+    } catch (error) {
+      status('Cloud connection unavailable. ' + error.message);
+      $('cloudConnect').classList.remove('hidden');
+      $('cloudConnect').onclick = initializeCloud;
+    }
+  }
+
+  function showSignIn() {
+    status('Sign in with the same account on each device to sync music and playlists.');
+    const button = $('cloudConnect');
+    button.textContent = 'Sign in';
+    button.classList.remove('hidden');
+    button.onclick = () => showModal('Sign in to My Music',
+      '<label>Email<input type="email" name="email" autocomplete="username" required></label>' +
+      '<label>Password<input type="password" name="password" autocomplete="current-password" required></label>',
+      async form => {
+        const { data, error } = await client.auth.signInWithPassword({
+          email: String(form.get('email')).trim(), password: String(form.get('password'))
+        });
+        if (error) throw error;
+        try {
+          await connect(data.user);
+        } catch (error) {
+          await client.auth.signOut({ scope: 'local' });
+          throw error;
+        }
+      }, 'Sign in');
+  }
+
+  async function connect(user) {
+    const binding = config.url + '/' + user.id;
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('syncSettings', 'readwrite');
+      const settings = tx.objectStore('syncSettings');
+      const request = settings.get('account');
+      let conflict = false;
+      request.onsuccess = () => {
+        conflict = Boolean(request.result && request.result.binding !== binding);
+        if (conflict) tx.abort();
+        else settings.put({ id: 'account', binding });
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(conflict
+        ? Error('This device library is linked to another account. Open a separate browser profile.')
+        : tx.error || Error('Could not link device library.'));
+    });
+    account = user;
+    $('cloudConnect').classList.add('hidden');
+    $('cloudNow').classList.remove('hidden');
+    sync();
+  }
+
+  function applyRemote(row, value) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([row.collection, 'syncQueue'], 'readwrite');
+      const pending = tx.objectStore('syncQueue').get(row.collection + '/' + row.item_id);
+      pending.onsuccess = () => {
+        if (pending.result) return;
+        const store = tx.objectStore(row.collection);
+        if (row.deleted) store.delete(row.item_id);
+        else store.put(value);
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || Error('Could not update this device.'));
+    });
+  }
+
+  async function upload(change, value) {
+    const { file, cloudPath, ...metadata } = value || {};
+    let path = cloudPath || null;
+    if (file && !path) {
+      path = account.id + '/' + change.version;
+      const { error } = await client.storage.from('my-music-audio').upload(path, file, {
+        upsert: true,
+        contentType: file.type || 'application/octet-stream'
+      });
+      if (error) throw error;
+    }
+    const { error } = await client.from('my_music_entries').upsert({
+      user_id: account.id,
+      collection: change.collection,
+      item_id: change.itemId,
+      deleted: !value,
+      metadata,
+      audio_path: path,
+      audio_type: file?.type || '',
+      audio_name: file?.name || ''
+    });
+    if (error) throw error;
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction([change.collection, 'syncQueue'], 'readwrite');
+      const pending = tx.objectStore('syncQueue');
+      const request = pending.get(change.id);
+      request.onsuccess = () => {
+        if (request.result?.version !== change.version) return;
+        if (file) tx.objectStore(change.collection).put({ ...value, cloudPath: path });
+        pending.delete(change.id);
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || Error('Could not record upload.'));
+    });
+  }
+
+  async function pull() {
+    const local = {
+      tracks: new Map((await all('tracks')).map(track => [track.id, track])),
+      lists: new Map((await all('lists')).map(list => [list.id, list]))
+    };
+    let changed = false;
+    const pageSize = 200;
+    for (let start = 0; ; start += pageSize) {
+      const { data, error } = await client.from('my_music_entries').select()
+        .eq('user_id', account.id).order('collection').order('item_id')
+        .range(start, start + pageSize - 1);
+      if (error) throw error;
+      for (const row of data) {
+        const previous = local[row.collection].get(row.item_id);
+        if (row.deleted && !previous) continue;
+        if (row.deleted) {
+          await applyRemote(row);
+          changed = true;
+          continue;
+        }
+        const { file, cloudPath, ...metadata } = previous || {};
+        const sameAudio = cloudPath === row.audio_path && Boolean(file);
+        if (previous && (!row.audio_path || sameAudio) &&
+            Object.keys(row.metadata).length === Object.keys(metadata).length &&
+            Object.keys(metadata).every(key =>
+              JSON.stringify(metadata[key]) === JSON.stringify(row.metadata[key]))) continue;
+        const value = { ...row.metadata, id: row.item_id };
+        if (row.audio_path) {
+          value.cloudPath = row.audio_path;
+          if (sameAudio) value.file = file;
+          else {
+            const { data: blob, error } = await client.storage.from('my-music-audio').download(row.audio_path);
+            if (error) throw error;
+            value.file = new File([blob], row.audio_name || value.title, { type: row.audio_type || blob.type });
+          }
+        }
+        await applyRemote(row, value);
+        changed = true;
+      }
+      if (data.length < pageSize) return changed;
+    }
+  }
+
+  async function sync() {
+    if (!account) return;
+    if (navigator.locks) {
+      await navigator.locks.request('my-music-cloud-sync', { ifAvailable: true }, lock => {
+        if (lock) return syncLibrary();
+        if (running) rerun = true;
+      });
+    } else {
+      await syncLibrary();
+    }
+  }
+
+  async function syncLibrary() {
+    if (!account) return;
+    if (running) {
+      rerun = true;
+      return;
+    }
+    if (!navigator.onLine) {
+      status('Offline. Changes will sync when you reconnect.');
+      return;
+    }
+    running = true;
+    status('Syncing music and playlists…');
+    try {
+      const changes = await all('syncQueue');
+      let failure;
+      for (const change of changes) {
+        try {
+          const entry = await readPending(change);
+          if (entry) await upload(change, entry.value);
+        } catch (error) {
+          failure ||= error;
+        }
+      }
+      if (await pull()) await reload();
+      if (failure) throw failure;
+      status('Synced at ' + new Date().toLocaleTimeString() + ' · ' + account.email);
+    } catch (error) {
+      await reload();
+      status('Sync incomplete. Changes will retry. ' + error.message);
+    } finally {
+      running = false;
+      if (rerun) {
+        rerun = false;
+        window.requestMyMusicSync();
+      }
+    }
+  }
+
+  function readPending(change) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([change.collection, 'syncQueue']);
+      const pending = tx.objectStore('syncQueue').get(change.id);
+      const value = tx.objectStore(change.collection).get(change.itemId);
+      tx.oncomplete = () => resolve(pending.result?.version === change.version ? { value: value.result } : null);
+      tx.onabort = () => reject(tx.error || Error('Could not read pending changes.'));
+    });
+  }
+
+  window.initializeMyMusicCloud = initializeCloud;
+  window.requestMyMusicSync = () => {
+    clearTimeout(window.myMusicSyncTimer);
+    window.myMusicSyncTimer = setTimeout(sync, 750);
+  };
+  $('cloudNow').onclick = sync;
+  window.addEventListener('online', () => account ? sync() : initializeCloud());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sync();
+  });
+  setInterval(() => {
+    if (!document.hidden) sync();
+  }, 15000);
+})();
