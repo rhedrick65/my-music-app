@@ -141,6 +141,7 @@
       lists: new Map((await all('lists')).map(list => [list.id, list]))
     };
     let changed = false;
+    let downloadFailure;
     const pageSize = 200;
     for (let start = 0; ; start += pageSize) {
       const { data, error } = await client.from('my_music_entries').select()
@@ -170,12 +171,22 @@
           value.cloudName = row.audio_name;
           value.cloudType = row.audio_type;
           if (sameAudio) value.file = file;
-          else if (keepAudio) value.file = await downloadAudio(value);
+          else if (keepAudio) {
+            try {
+              value.file = await downloadAudio(value);
+            } catch (error) {
+              downloadFailure ||= error;
+              continue;
+            }
+          }
         }
         await applyRemote(row, value);
         changed = true;
       }
-      if (data.length < pageSize) return changed;
+      if (data.length < pageSize) {
+        if (downloadFailure) throw downloadFailure;
+        return changed;
+      }
     }
   }
 
@@ -185,9 +196,20 @@
   }
 
   async function downloadAudio(track) {
-    const { data: blob, error } = await audioBucket().download(track.cloudPath);
-    if (error) throw error;
-    return new File([blob], track.cloudName || track.title, { type: track.cloudType || blob.type });
+    try {
+      // Keep whole-file sync downloads separate from the streaming range cache.
+      const { data, error } = await audioBucket().createSignedUrl(track.cloudPath, 60, { download: true });
+      if (error) throw error;
+      const url = new URL(data.signedUrl);
+      url.searchParams.set('sync', crypto.randomUUID());
+      const response = await fetch(url, { cache: 'no-store' });
+      if (response.status !== 200) throw Error('Expected a complete file (HTTP ' + response.status + ').');
+      const blob = await response.blob();
+      if (!blob.size) throw Error('The downloaded file is empty.');
+      return new File([blob], track.cloudName || track.title, { type: track.cloudType || blob.type });
+    } catch (error) {
+      throw Error('Could not download “' + track.title + '”. ' + error.message);
+    }
   }
 
   async function streamAudio(track) {
